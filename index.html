@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -64,7 +64,7 @@ button{border:3px solid var(--p);background:var(--t);color:var(--p);font:800 24p
 <div class="p p2"><div class="nav"><button id="prev" aria-label="Carro anterior">‹</button><b id="carName"></b><button id="next" aria-label="Carro siguiente">›</button></div><div class="row" id="paint"></div><button id="cont" class="big">Continuar</button></div>
 <div class="p p3"><div id="tracks"></div><div class="foot"><button id="back">Atrás</button><button id="play" class="big">Carrera</button></div></div></div>
 <button id="go">Correr</button><button id="menu" hidden>☰ Menú</button><div id="wrong" role="alert" hidden>⛔ ¡Vas al revés!</div>
-<div class="pad ctl" style="right:0" hidden><button data-k="l" aria-label="Izquierda">◀</button><button data-k="r" aria-label="Derecha">▶</button></div><div class="pad ctl" style="left:0;flex-direction:column" hidden><button data-k="f" aria-label="Adelante">▲</button><button data-k="b" aria-label="Atrás">▼</button></div>
+<div class="pad ctl" style="right:0" hidden><button data-k="l" aria-label="Izquierda">◀</button><button data-k="r" aria-label="Derecha">▶</button></div><div class="pad ctl" style="left:0;flex-direction:column;padding-left:28px" hidden><button data-k="f" aria-label="Adelante">▲</button><button data-k="b" aria-label="Atrás">▼</button></div>
 <div class="pad" style="right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 100px)" hidden><button id="item" aria-label="Usar poder">–</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
@@ -481,6 +481,8 @@ const map={ArrowLeft:'l',ArrowRight:'r',ArrowDown:'b',ArrowUp:'f',w:'f',a:'l',d:
 onkeydown=e=>{if(e.target.tagName==='INPUT')return;const t=e.key.length===1?e.key.toLowerCase():e.key;if(map[t]){keys[map[t]]=1;e.preventDefault()}if(e.code==='Space'){e.preventDefault();if(!e.repeat)use(karts[0])}};
 onkeyup=e=>{const t=e.key.length===1?e.key.toLowerCase():e.key;if(map[t])keys[map[t]]=0};
 const setTouch=e=>touch.set(e.pointerId,e.clientX<innerWidth/2?1:-1),endTouch=e=>touch.delete(e.pointerId);
+for(const el of[ren.domElement,...document.querySelectorAll('.pad')])for(const ev of['touchstart','touchend'])el.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+for(const ev of['dblclick','gesturestart'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 for(const b of document.querySelectorAll('[data-k]')){const n=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[n]=1};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys[n]=0;b.oncontextmenu=e=>e.preventDefault()}
 addEventListener('pointermove',e=>{if(touch.has(e.pointerId))setTouch(e)});
 addEventListener('pointerup',endTouch);addEventListener('pointercancel',endTouch);
