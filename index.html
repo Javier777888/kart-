@@ -123,7 +123,7 @@ function mesh(g,c,x=0,y=0,z=0,p=world){const m=new THREE.Mesh(g,mat(c));m.positi
 const box=(a,b,c)=>new THREE.BoxGeometry(a,b,c),ball=r=>new THREE.SphereGeometry(r,12,10),cyl=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,12);
 let world,curve,pts,tan,nor,karts=[],boxes=[],puddles=[],car=0,trk=0,wins=0,premio='';
 try{wins=Math.max(0,+localStorage.getItem('tk-wins')||0)}catch(e){}
-const ORDEN=[0,1,2,17,18,3,4,5,6,7,8,9,10,11,12,13,14,15,16],carroOk=i=>ORDEN.indexOf(i)<3+2*wins,pistaOk=i=>MP.want||i<=wins;
+const ORDEN=[0,1,2,17,18,3,4,5,6,7,8,9,10,11,12,13,14,15,16],carroOk=i=>true,pistaOk=i=>true;
 const N=1040,W=9,CARS=['F1','Deportivo','Buggy','Camioneta','Trueno V8','Fiera GT','Nórdico Rally','Pickup 4x4','Rústico 4x4','Todoterreno 4x4','Sedán','Superdeportivo','Biplaza abierto','Rally Raid','Muscle GT','Rally clásico','Hiper Blanco','Policía','Rayo Naranja','Rojo Atardecer','Deportivo 3D','Fórmula Azul'],
 TRACKS=[{n:'Ciudad',sky:0xf2a477,ground:0x6b6e76,p:[[-70,-70],[40,-75],[80,-55],[75,-5],[30,5],[30,45],[75,55],[60,85],[-40,80],[-80,50],[-55,10],[-85,-35]]},
 {n:'Desierto',sky:0x9fd4f5,ground:0xd9b26a,p:[[0,-75],[70,-60],[90,0],[55,35],[75,75],[20,85],[-20,35],[-65,70],[-90,30],[-60,-10],[-80,-55]]},
@@ -686,7 +686,7 @@ punto(karts[0],10,'#ffd23f','Tú');if(MP.on)karts.slice(1).forEach(k=>punto(k,9,
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const me=karts[0];
 if(state==='count'){count-=dt;$('msg').textContent=Math.ceil(count)+(night?' 🌙':' ☀️')+(rain&&trk!==3?' 🌧️':'');if(count<=0)state='race'}
 else if(state==='race'){step(dt);$('msg').textContent=me.frozen>0?'❄️ ¡Congelado!':me.hit>0?'¡Te dieron!':me.shield>0?'🛡️ '+Math.ceil(me.shield):count>-1?'¡Ya!':'';count-=dt;
-if(me.done){if(me.done===1&&!MP.on&&trk===wins&&wins<TRACKS.length-1){wins++;premio=' 🔓 ¡Nueva pista y carros!';try{localStorage.setItem('tk-wins',wins)}catch(e){}}$('msg').textContent=(me.done===1?'¡Ganaste!':'Llegaste '+me.done+'º')+premio;$('go').textContent='Menú';$('go').style.display=''}}
+if(me.done){if(me.done===1&&!MP.on&&trk===wins&&wins<TRACKS.length-1){wins++;try{localStorage.setItem('tk-wins',wins)}catch(e){}}$('msg').textContent=(me.done===1?'¡Ganaste!':'Llegaste '+me.done+'º')+premio;$('go').textContent='Menú';$('go').style.display=''}}
 if(state!=='menu'){const place=me.done||1+karts.filter(k=>k!==me&&(k.done||k.prog>me.prog)).length;
 $('pos').textContent=place+'º de '+karts.length;$('lap').textContent='Vuelta '+Math.max(1,Math.min(3,Math.floor(me.prog/N)+1))+'/3 · '+Math.round(me.v*6)+' km/h';$('item').textContent=ICON[me.item]||'–'}
 tb+=((state==='race'&&me.boost>0?1:0)-tb)*Math.min(1,dt*5);
