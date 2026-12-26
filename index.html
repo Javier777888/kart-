@@ -85,6 +85,14 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #0008,inset 0 2px 0 #
 @keyframes destello{0%,18%,36%{background:#eaf6ffd0}9%,27%{background:#1b2a6a40}100%{background:#4fb4ff00}}
 @keyframes tiembla{25%{transform:translate(3px,-2px)}75%{transform:translate(-3px,2px)}}
 </style>
+<style>
+.teclas{display:none}
+@media (hover:hover) and (pointer:fine){
+.pad [data-k]{display:none!important}
+.teclas.pad:not([hidden]){display:flex;position:fixed;left:20px;bottom:20px;right:auto;gap:24px;align-items:flex-end;pointer-events:none;z-index:4;text-align:center}
+.teclas kbd{display:inline-block;min-width:46px;line-height:46px;margin:3px;padding:0 10px;border-radius:10px;background:#0d1233b0;border:2px solid #fff;box-shadow:0 4px 0 #0008;color:#fff;font:800 18px system-ui}
+.teclas kbd.on{background:#ffd23f;color:#1b2250;transform:translateY(3px);box-shadow:0 1px 0 #0008}}
+</style>
 </head><body>
 <div id="hud"><span id="pos"></span><span id="lap"></span></div><div id="msg"></div><canvas id="mini" width="260" height="260" aria-label="Mapa de la carrera" hidden></canvas><div id="fx"></div><div id="tb"></div>
 <button id="snd" aria-label="Música">🔊</button>
@@ -95,6 +103,7 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #0008,inset 0 2px 0 #
 <button id="go">Correr</button><button id="menu" hidden>☰ Menú</button><div id="wrong" role="alert" hidden>⛔ ¡Vas al revés!</div>
 <div class="pad ctl" style="right:0" hidden><button data-k="l" aria-label="Izquierda">◀</button><button data-k="r" aria-label="Derecha">▶</button></div><div class="pad ctl" style="left:0;flex-direction:column;padding-left:28px" hidden><button data-k="f" aria-label="Adelante">▲</button><button data-k="b" aria-label="Atrás">▼</button></div>
 <div class="pad" style="right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 100px)" hidden><button id="item" aria-label="Usar poder">–</button></div>
+<div class="pad teclas" hidden><div class="wasd"><kbd data-c="KeyW">W</kbd><br><kbd data-c="KeyA">A</kbd><kbd data-c="KeyS">S</kbd><kbd data-c="KeyD">D</kbd></div><div><kbd data-c="Space">ESPACIO · poder</kbd></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
 <script>
@@ -595,6 +604,7 @@ if(state==='menu'&&pg<3){if(vista)vista.rotation.set(0,now/1400,0);camS.aspect=c
 
 const map={ArrowLeft:'l',ArrowRight:'r',ArrowDown:'b',ArrowUp:'f',w:'f',a:'l',d:'r',s:'b'};
 onkeydown=e=>{if(e.target.tagName==='INPUT')return;const t=e.key.length===1?e.key.toLowerCase():e.key;if(map[t]){keys[map[t]]=1;e.preventDefault()}if(e.code==='Space'){e.preventDefault();if(!e.repeat)use(karts[0])}};
+for(const ev of['keydown','keyup'])addEventListener(ev,e=>document.querySelector('.teclas kbd[data-c="'+e.code+'"]')?.classList.toggle('on',ev==='keydown'));
 onkeyup=e=>{const t=e.key.length===1?e.key.toLowerCase():e.key;if(map[t])keys[map[t]]=0};
 const setTouch=e=>touch.set(e.pointerId,e.clientX<innerWidth/2?1:-1),endTouch=e=>touch.delete(e.pointerId);
 for(const el of[ren.domElement,...document.querySelectorAll('.pad')])for(const ev of['touchstart','touchend'])el.addEventListener(ev,e=>e.preventDefault(),{passive:false});
