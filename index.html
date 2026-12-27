@@ -93,6 +93,16 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #0008,inset 0 2px 0 #
 .teclas kbd{display:inline-block;min-width:46px;line-height:46px;margin:3px;padding:0 10px;border-radius:10px;background:#0d1233b0;border:2px solid #fff;box-shadow:0 4px 0 #0008;color:#fff;font:800 18px system-ui}
 .teclas kbd.on{background:#ffd23f;color:#1b2250;transform:translateY(3px);box-shadow:0 1px 0 #0008}}
 </style>
+<style>
+#cover:not([data-p="1"]) #cfgBtn{display:none}
+#cfg{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:20px;overflow:auto;background:#0d1233f5;color:#fff;text-align:center;font:16px system-ui}
+#cfg[hidden]{display:none}#cfg h2,#cfg p{margin:0}
+#cfg button{width:min(100%,360px);padding:14px;border-radius:16px;font:800 18px system-ui;color:#1b2250;background:#fff}
+#cfg button span{display:block;font:14px system-ui;margin-top:4px}
+#cfg button[aria-pressed=true]{background:#ffd23f}
+body.tocar .pad.ctl,body.tocar .pad [data-k]{display:none!important}
+body.tocar{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+</style>
 </head><body>
 <div id="hud"><span id="pos"></span><span id="lap"></span></div><div id="msg"></div><canvas id="mini" width="260" height="260" aria-label="Mapa de la carrera" hidden></canvas><div id="fx"></div><div id="tb"></div>
 <button id="snd" aria-label="Música">🔊</button>
@@ -961,6 +971,20 @@ $('cont').onclick=()=>{if(!MP.want)return page(3);sortear();yoListo=false;box.hi
 $('mpCode').onchange=entrar;$('mpName').onchange=()=>{try{localStorage.setItem('tk-name',$('mpName').value)}catch(e){}};$('mpGo').onclick=()=>{startAudio();yoListo=!yoListo};
 $('mpClose').onclick=()=>{box.hidden=true;yoListo=false;enviar('all',{t:'bye'})}}
 
+// configuracion de controles
+{let modoC='botones';try{modoC=localStorage.getItem('tk-control')||'botones'}catch(e){}
+const b=document.createElement('button');b.id='cfgBtn';b.className=$('start').className;b.textContent='⚙️ Configuración';$('mpBtn').after(b);
+const d=document.createElement('div');d.id='cfg';d.hidden=true;d.innerHTML='<h2>⚙️ Configuración</h2><p>¿Cómo quieres manejar?</p><button data-m="botones"><b>🔘 Botones</b><span>Flechas en la pantalla</span></button><button data-m="tocar"><b>👆 Tocar la pantalla</b><span>Toca la izquierda o la derecha para doblar. El carro acelera solo.</span></button><button id="cfgOk">Listo</button>';document.body.append(d);
+const dedos=new Map(),girar=()=>{const v=[...dedos.values()];keys.l=v.includes('l');keys.r=v.includes('r')};
+const aplicarC=()=>{document.body.classList.toggle('tocar',modoC==='tocar');dedos.clear();keys.l=keys.r=keys.f=false;d.querySelectorAll('[data-m]').forEach(o=>o.setAttribute('aria-pressed',o.dataset.m===modoC))};
+b.onclick=()=>d.hidden=false;$('cfgOk').onclick=()=>d.hidden=true;
+d.querySelectorAll('[data-m]').forEach(o=>o.onclick=()=>{modoC=o.dataset.m;try{localStorage.setItem('tk-control',modoC)}catch(e){}aplicarC()});
+const el=ren.domElement;el.style.touchAction='none';
+addEventListener('pointerdown',e=>{if(modoC!=='tocar'||state==='menu'||e.target.closest('button,input,#cfg,#mpBox,#mpAsk'))return;e.preventDefault();dedos.set(e.pointerId,e.clientX<innerWidth/2?'l':'r');girar()});
+for(const ev of['pointerup','pointercancel'])addEventListener(ev,e=>{if(dedos.delete(e.pointerId))girar()});
+addEventListener('blur',()=>{dedos.clear();girar()});
+const acelerar=()=>{requestAnimationFrame(acelerar);if(modoC!=='tocar')return;if(state==='menu'){if(dedos.size){dedos.clear();girar()}keys.f=false}else keys.f=true};
+aplicarC();acelerar()}
 // calidad automatica para celulares de gama baja
 {let gpu='';try{const gl=ren.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');gpu=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):''}catch(e){}
 const flojo=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4||/Mali-[4T]|Mali-G[35]\d\b|Adreno \(TM\) [345]|PowerVR|SwiftShader/i.test(gpu),minimo=flojo?1:0;
