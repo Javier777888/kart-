@@ -1153,7 +1153,27 @@ let aviso=false;
 const guardar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){if(!aviso){aviso=true;alert('No se pudo guardar en este navegador. Libera espacio o quita el modo privado.')}}};
 let P=leer('tk-perfil',null),dentro=!!(P&&P.abierta);
 const nuevo=(n,c,f)=>({nombre:n,clave:c,foto:f,abierta:true,xp:0,estrellas:{},tiempos:{},carreras:0,victorias:0,racha:0,mejorRacha:0,dias:0,ultimoDia:'',oroHasta:0,piezas:{},fantasmas:{}});
-const salvar=()=>guardar('tk-perfil',P);
+const salvar=()=>{if(P)P.ts=Date.now();guardar('tk-perfil',P);programar()};
+// ---- cuentas en la nube (Firebase) ----
+const CFG={apiKey:"AIzaSyCa7U5-aaTenrpQw5d3G8Wd7kTgxMfs484",authDomain:"turbo-kart-3d.firebaseapp.com",projectId:"turbo-kart-3d",storageBucket:"turbo-kart-3d.firebasestorage.app",messagingSenderId:"465898057647",appId:"1:465898057647:web:525a2befca748b3ab7895a"};
+let listaNube=null,espera=0,ocupado=false;
+const script=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('sin red'));document.head.append(e)});
+function nube(){return listaNube||(listaNube=(async()=>{for(const m of['app','auth','firestore'])await script('https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-'+m+'-compat.js');firebase.initializeApp(CFG);const a=firebase.auth();await new Promise(ok=>{const fin=a.onAuthStateChanged(()=>{fin();ok()})});return{a,db:firebase.firestore()}})().catch(e=>{listaNube=null;throw e}))}
+const correo=n=>n.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'')+'@turbokart.game';
+const extras=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith('tk-')&&k!=='tk-perfil')}catch(e){return[]}};
+async function subir(){clearTimeout(espera);if(!P||ocupado)return;const{a,db}=await nube(),u=a.currentUser;if(!u||u.email!==correo(P.nombre))return;
+let x=JSON.stringify(Object.fromEntries(extras().map(k=>[k,localStorage.getItem(k)])));if(x.length>700000)x='{}';
+await db.collection('cuentas').doc(u.uid).set({perfil:JSON.stringify(P),extra:x,ts:P.ts||Date.now()})}
+function programar(){clearTimeout(espera);espera=setTimeout(()=>subir().catch(()=>{}),1500)}
+function poner(d){P=JSON.parse(d.perfil);try{for(const k of extras())localStorage.removeItem(k);for(const[k,v]of Object.entries(JSON.parse(d.extra||'{}')))localStorage.setItem(k,v)}catch(e){}P.abierta=true;dentro=true;guardar('tk-perfil',P)}
+async function acceder(n,k,crear){const{a,db}=await nube();ocupado=true;try{
+if(crear){const local=P&&correo(P.nombre)===correo(n)&&confirm('¿Subir a esta cuenta el progreso guardado en este equipo?');await a.createUserWithEmailAndPassword(correo(n),k);
+if(!local){try{for(const x of extras())localStorage.removeItem(x)}catch(e){}P=nuevo(n,'',crear.foto)}P.nombre=n;delete P.solo;P.abierta=true;dentro=true;ocupado=false;salvar();await subir()}
+else{const{user}=await a.signInWithEmailAndPassword(correo(n),k),doc=await db.collection('cuentas').doc(user.uid).get();
+if(doc.exists)poner(doc.data());else{P=P&&correo(P.nombre)===correo(n)?P:nuevo(n,'','');delete P.solo;P.abierta=true;dentro=true;ocupado=false;salvar();await subir()}}}finally{ocupado=false}}
+async function sincronizar(){if(!P||!P.abierta||P.solo)return;const{a,db}=await nube(),u=a.currentUser;if(!u){P.abierta=false;dentro=false;guardar('tk-perfil',P);cuenta();return}
+const doc=await db.collection('cuentas').doc(u.uid).get();if(doc.exists&&doc.data().ts>(P.ts||0)){poner(doc.data());estrellas()}else await subir()}
+const fallo=e=>({'auth/email-already-in-use':'Ese nombre ya existe. Usa otro o toca Entrar.','auth/invalid-credential':'Nombre o contraseña incorrectos.','auth/wrong-password':'Nombre o contraseña incorrectos.','auth/user-not-found':'Esa cuenta no existe.','auth/too-many-requests':'Demasiados intentos. Espera un momento.','permission-denied':'Faltan publicar las reglas en Firestore.'})[e.code]||'No se pudo conectar a la nube. Revisa el internet.';
 const cifra=t=>{let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
 const txt=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const reloj=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
@@ -1188,19 +1208,21 @@ const insignia=()=>P.oroHasta>Date.now()?' <span title="Venciste al Fantasma">�
 
 // ---- cuenta ----
 function foto(archivo,listo){const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const m=Math.min(i.width,i.height);c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,96,96);URL.revokeObjectURL(i.src);listo(c.toDataURL('image/jpeg',.8))};i.src=URL.createObjectURL(archivo)}
-function cuenta(){const hay=!!P;let img=hay?P.foto:'';
-const m=abrir('<h2>'+(hay?'Entrar':'Crea tu perfil')+'</h2><p>'+(hay?'Escribe tu contraseña':'Se guarda en este celular o PC')+'</p><input id="tkN" maxlength="14" placeholder="Tu nombre" value="'+(hay?txt(P.nombre):'')+'"><input id="tkK" type="password" placeholder="Contraseña (mínimo 4)">'+(hay?'':'<label class="tkB gris" style="display:inline-block">📷 Foto de perfil<input id="tkF" type="file" accept="image/*" hidden></label> <span id="tkV"></span>')+'<p id="tkErr" style="color:#c1121f"></p><button class="tkB" id="tkOk">'+(hay?'Entrar':'Crear cuenta')+'</button>'+(hay?'<button class="tkB gris" id="tkBorrar">Crear otra cuenta</button>':''));
-const f=m.querySelector('#tkF');if(f)f.onchange=()=>f.files[0]&&foto(f.files[0],d=>{img=d;m.querySelector('#tkV').innerHTML='<img class="tkAv" src="'+d+'">'});
-m.querySelector('#tkOk').onclick=()=>{const n=m.querySelector('#tkN').value.trim(),k=m.querySelector('#tkK').value,er=m.querySelector('#tkErr');
-if(!n||k.length<4){er.textContent='Pon tu nombre y una contraseña de 4 o más.';return}
-if(hay){if(n!==P.nombre||cifra(n+k)!==P.clave){er.textContent='Nombre o contraseña incorrectos.';return}P.abierta=true}else P=nuevo(n,cifra(n+k),img);
-salvar();dentro=true;cerrar();nombreMP();estrellas();showCar()};
-const b=m.querySelector('#tkBorrar');if(b)b.onclick=()=>{if(confirm('Se borrará el progreso de "'+P.nombre+'". ¿Seguro?')){P=null;try{localStorage.removeItem('tk-perfil')}catch(e){}cuenta()}}}
+function cuenta(){let img='';
+const m=abrir('<h2>Mi cuenta</h2><p>Entra desde cualquier celular o PC</p><input id="tkN" maxlength="14" placeholder="Tu nombre" value="'+(P?txt(P.nombre):'')+'"><input id="tkK" type="password" placeholder="Contraseña (mínimo 6)"><label class="tkB gris" style="display:inline-block">📷 Foto (cuenta nueva)<input id="tkF" type="file" accept="image/*" hidden></label> <span id="tkV"></span><p id="tkErr" style="color:#c1121f"></p><button class="tkB" id="tkOk">Entrar</button><button class="tkB gris" id="tkNueva">Crear cuenta</button><br><button class="tkB gris" id="tkSolo" hidden>Jugar sin cuenta</button>');
+const q=i=>m.querySelector(i),er=q('#tkErr'),listo=()=>{cerrar();nombreMP();estrellas();showCar()};
+q('#tkF').onchange=()=>q('#tkF').files[0]&&foto(q('#tkF').files[0],d=>{img=d;q('#tkV').innerHTML='<img class="tkAv" src="'+d+'">'});
+const ir=async crear=>{const n=q('#tkN').value.trim(),k=q('#tkK').value;if(correo(n)[0]==='@'||k.length<6){er.textContent='Pon tu nombre y una contraseña de 6 o más.';return}
+er.textContent='Conectando…';q('#tkOk').disabled=q('#tkNueva').disabled=true;
+try{await acceder(n,k,crear&&{foto:img});listo()}catch(e){er.textContent=fallo(e);q('#tkOk').disabled=q('#tkNueva').disabled=false;q('#tkSolo').hidden=false}};
+q('#tkOk').onclick=()=>ir(false);q('#tkNueva').onclick=()=>ir(true);
+q('#tkSolo').onclick=()=>{P=P||nuevo(q('#tkN').value.trim()||'Piloto','',img);P.solo=true;P.abierta=true;dentro=true;salvar();listo()}}
 function nombreMP(){const i=E('mpName');if(i&&P){i.value=P.nombre;try{localStorage.setItem('tk-name',P.nombre)}catch(e){}}}
 
 // ---- fantasma de la semana ----
 const semana=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
 const claveSem=()=>{const d=semana();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+setTimeout(()=>sincronizar().catch(()=>{}),800);
 function fantasma(){const n=Math.round(semana().getTime()/6048e5),pista=n%TRACKS.length,k=claveSem();let G=leer('tk-fantasma',null);
 if(!G||G.semana!==k){const mejor=leer('tk-rec-'+pista,null);G={semana:k,pista,nombre:mejor?mejor.nombre:'Fantasma de la casa',tiempo:mejor?mejor.tiempo:0,ruta:mejor?mejor.ruta:null};guardar('tk-fantasma',G)}
 return G}
@@ -1211,7 +1233,7 @@ function perfil(){const e=Object.values(P.estrellas).reduce((a,b)=>a+b,0),falta=
 const m=abrir('<h2>Mi perfil</h2><div class="tkFila">'+avatar()+'<div><b>'+txt(P.nombre)+'</b>'+insignia()+'<br>Nivel '+nivel()+' · '+P.xp+' XP</div></div><progress max="150" value="'+(150-falta)+'" style="width:100%"></progress><small>Faltan '+falta+' XP para el nivel '+(nivel()+1)+'</small>'+
 [['⭐ Estrellas',e+' / '+TRACKS.length*3],['🏁 Carreras',P.carreras],['🏆 Victorias',P.victorias],['🔥 Racha de victorias',P.racha+' (mejor '+P.mejorRacha+')'],['📅 Días seguidos',P.dias],['🥇 Insignia dorada',P.oroHasta>Date.now()?'Activa':'Vence al fantasma']].map(a=>'<div class="tkFila"><span>'+a[0]+'</span><span>'+a[1]+'</span></div>').join('')+
 '<button class="tkB gris" id="tkS">Cerrar sesión</button><button class="tkB" id="tkX">Listo</button>');
-boton(m,'#tkX',cerrar);boton(m,'#tkS',()=>{P.abierta=false;salvar();dentro=false;cuenta()})}
+boton(m,'#tkX',cerrar);boton(m,'#tkS',()=>{P.abierta=false;salvar();dentro=false;subir().catch(()=>{}).then(()=>nube()).then(n=>n.a.signOut()).catch(()=>{}).then(cuenta)})}
 function ranking(pista=0){const L=leer('tk-rank-'+pista,[]),G=fantasma();
 const m=abrir('<h2>Rachas y récords</h2><div class="tkFila" style="background:#1b2250;color:#fff"><span style="font-size:30px">👻</span><div><b>Fantasma de la Semana</b><br>'+txt(G.nombre)+' · '+TRACKS[G.pista].n+'<br>Tiempo a batir: '+reloj(G.tiempo||metaCasa())+'</div></div><small>Cambia cada lunes. Si lo vences ganas la insignia dorada por 7 días.</small><p>'+TRACKS.map((t,i)=>'<button class="tkB gris'+(i===pista?' on':'')+'" data-p="'+i+'" style="font-size:12px!important;padding:6px 8px!important">'+t.n+'</button>').join('')+'</p>'+
 (L.length?L.map((r,i)=>'<div class="tkFila"><span>'+(['🥇','🥈','🥉'][i]||i+1)+'</span><span>'+txt(r.nombre)+'</span><span>'+reloj(r.tiempo)+'</span></div>').join(''):'<p>Aún no hay tiempos en esta pista.</p>')+'<p><small>Ranking de este celular o PC.</small></p><button class="tkB" id="tkX">Listo</button>');
